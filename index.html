@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#11181d">
+    <meta name="description" content="A browser-based, Beckhoff-inspired PLC training simulator.">
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+    <title>PLC Lab — Control Simulator</title>
+    <link rel="stylesheet" href="./styles.css">
+    <script src="./app.js" defer></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="./" aria-label="PLC Lab home">
+          <span class="brand-mark" aria-hidden="true">P</span>
+          <span><strong>PLC LAB</strong><small>CONTROL SIMULATOR</small></span>
+        </a>
+        <div class="topbar-center"><span class="connection-dot"></span> LOCAL SIMULATION <span class="separator">/</span> NO HARDWARE CONNECTED</div>
+        <div class="topbar-right"><span class="clock" id="clock">--:--:--</span><span class="avatar">OP</span></div>
+      </header>
+
+      <main>
+        <section class="page-heading">
+          <div>
+            <div class="breadcrumb">PROJECTS <span>/</span> CONVEYOR DEMO <span>/</span> PLC</div>
+            <h1>Conveyor control <span class="tag">TRAINING PROJECT</span></h1>
+            <p>Explore a seal-in motor circuit with safety interlock and photoeye counter.</p>
+          </div>
+          <div class="controller-state">
+            <span class="state-light" id="stateLight"></span>
+            <span><strong id="controllerState">STOPPED</strong><small>PLC runtime</small></span>
+          </div>
+        </section>
+
+        <section class="toolbar" aria-label="PLC controls">
+          <div class="toolbar-group">
+            <button class="button button-run" id="runButton" type="button"><span class="play-icon">▶</span> Run</button>
+            <button class="button button-stop" id="stopButton" type="button" disabled><span class="stop-icon"></span> Stop</button>
+            <span class="toolbar-divider"></span>
+            <button class="button button-quiet" id="resetButton" type="button">↺ <span>Reset</span></button>
+          </div>
+          <div class="toolbar-meta">
+            <span class="status-chip"><span class="tiny-dot"></span> SIMULATED PLC</span>
+            <span class="scan-label">SCAN <strong id="scanTime">—</strong></span>
+          </div>
+        </section>
+
+        <section class="metrics" aria-label="Runtime statistics">
+          <article class="metric-card"><span class="metric-label">PLC STATE</span><div class="metric-value"><span class="metric-indicator" id="runIndicator"></span><strong id="runMetric">STOPPED</strong></div><span class="metric-foot">Runtime status</span></article>
+          <article class="metric-card"><span class="metric-label">SCAN CYCLE</span><div class="metric-value"><strong id="scanMetric">—</strong><span class="metric-unit">ms</span></div><span class="metric-foot">Target: 100 ms</span></article>
+          <article class="metric-card"><span class="metric-label">PARTS COUNT</span><div class="metric-value"><strong id="partsCount">0000</strong><span class="metric-unit">pcs</span></div><span class="metric-foot">Photoeye rising edges</span></article>
+          <article class="metric-card"><span class="metric-label">MOTOR OUTPUT</span><div class="metric-value"><span class="metric-indicator" id="motorIndicator"></span><strong id="motorMetric">OFF</strong></div><span class="metric-foot">QX0.0 · Contactor</span></article>
+        </section>
+
+        <div class="workspace">
+          <section class="panel logic-panel">
+            <div class="panel-heading">
+              <div><span class="eyebrow">PROGRAM · MAIN</span><h2>Motor control logic</h2></div>
+              <span class="language-chip">LADDER</span>
+            </div>
+            <div class="rung-area">
+              <div class="rung-head"><span>NETWORK 1</span><span>Motor seal-in with safety interlock</span><span class="network-state" id="networkState">IDLE</span></div>
+              <div class="ladder" aria-label="Ladder logic diagram">
+                <div class="rail left-rail"></div><div class="rail right-rail"></div>
+                <div class="branch">
+                  <div class="wire"></div>
+                  <div class="contact energized" id="estopContact"><span class="contact-label">I_EStop_OK</span><span class="contact-symbol">—| |—</span><small>%IX0.0</small></div>
+                  <div class="wire"></div>
+                  <div class="parallel">
+                    <div class="parallel-branch">
+                      <div class="contact" id="startContact"><span class="contact-label">I_Start</span><span class="contact-symbol">—| |—</span><small>%IX0.1</small></div>
+                    </div>
+                    <div class="parallel-branch">
+                      <div class="contact" id="holdContact"><span class="contact-label">M_Motor</span><span class="contact-symbol">—| |—</span><small>%MX0.0</small></div>
+                    </div>
+                  </div>
+                  <div class="wire"></div>
+                  <div class="contact" id="stopContact"><span class="contact-label">I_Stop</span><span class="contact-symbol">—|/|—</span><small>%IX0.2</small></div>
+                  <div class="wire"></div>
+                  <div class="coil" id="motorCoil"><span class="contact-label">Q_Motor</span><span class="contact-symbol">( )</span><small>%QX0.0</small></div>
+                </div>
+              </div>
+              <div class="rung-foot"><span><i class="legend-live"></i> Logic true</span><span><i class="legend-idle"></i> Logic false</span><span>IEC 61131-3 · Boolean logic</span></div>
+            </div>
+            <div class="program-note"><span class="note-icon">i</span><span><strong>How it works</strong> Press START to latch the motor on. STOP or the emergency stop breaks the circuit immediately.</span></div>
+          </section>
+
+          <section class="panel io-panel">
+            <div class="panel-heading">
+              <div><span class="eyebrow">I/O CONFIGURATION</span><h2>Digital inputs</h2></div>
+              <span class="io-count">3 INPUTS</span>
+            </div>
+            <div class="io-list">
+              <div class="io-row" data-io="estop">
+                <span class="io-address">%IX0.0</span><span class="io-indicator" id="estopLed"></span>
+                <div class="io-description"><strong>Emergency stop</strong><small>Safety circuit · NC</small></div>
+                <button class="toggle active" id="estopToggle" type="button" role="switch" aria-checked="true" aria-label="Emergency stop circuit healthy"></button>
+              </div>
+              <div class="io-row" data-io="start">
+                <span class="io-address">%IX0.1</span><span class="io-indicator" id="startLed"></span>
+                <div class="io-description"><strong>Start pushbutton</strong><small>Momentary · NO</small></div>
+                <button class="pushbutton" id="startToggle" type="button" aria-label="Press start pushbutton">PRESS</button>
+              </div>
+              <div class="io-row" data-io="stop">
+                <span class="io-address">%IX0.2</span><span class="io-indicator" id="stopLed"></span>
+                <div class="io-description"><strong>Stop pushbutton</strong><small>Momentary · NC</small></div>
+                <button class="pushbutton" id="stopToggle" type="button" aria-label="Press stop pushbutton">PRESS</button>
+              </div>
+            </div>
+            <div class="io-divider"></div>
+            <div class="panel-heading output-heading">
+              <div><span class="eyebrow">PROCESS OUTPUTS</span><h2>Digital outputs</h2></div>
+              <span class="io-count">2 OUTPUTS</span>
+            </div>
+            <div class="io-list outputs">
+              <div class="io-row">
+                <span class="io-address">%QX0.0</span><span class="io-indicator" id="motorLed"></span>
+                <div class="io-description"><strong>Motor contactor</strong><small>Conveyor drive</small></div>
+                <span class="output-value" id="motorOutput">OFF</span>
+              </div>
+              <div class="io-row">
+                <span class="io-address">%QX0.1</span><span class="io-indicator" id="alarmLed"></span>
+                <div class="io-description"><strong>Safety alarm</strong><small>Emergency stop active</small></div>
+                <span class="output-value" id="alarmOutput">OFF</span>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel sensor-panel">
+            <div class="panel-heading">
+              <div><span class="eyebrow">FIELD DEVICE · INPUT</span><h2>Photoeye sensor</h2></div>
+              <span class="sensor-status" id="sensorStatus"><i></i> CLEAR</span>
+            </div>
+            <div class="sensor-content">
+              <div class="sensor-visual" id="sensorVisual">
+                <div class="conveyor-line"><span></span><span></span><span></span><span></span><span></span></div>
+                <div class="sensor-device"><span class="sensor-beam"></span><span class="sensor-window"></span><small>PE-01</small></div>
+                <div class="object" id="productObject"></div>
+              </div>
+              <div class="sensor-controls">
+                <div><strong>Part present</strong><small>%IX0.3 · PNP NO</small></div>
+                <button class="button button-sensor" id="sensorButton" type="button">Simulate part <span>→</span></button>
+              </div>
+              <p class="sensor-hint">Trigger the photoeye while the conveyor runs to count a part.</p>
+            </div>
+          </section>
+
+          <section class="panel event-panel">
+            <div class="panel-heading">
+              <div><span class="eyebrow">RUNTIME</span><h2>Event log</h2></div>
+              <button class="text-button" id="clearLog" type="button">Clear log</button>
+            </div>
+            <div class="event-log" id="eventLog" aria-live="polite">
+              <div class="event-entry"><time>--:--:--</time><span class="event-dot info"></span><span>Simulator ready. Start the PLC to begin.</span></div>
+            </div>
+            <div class="log-footer"><span><i></i> LIVE EVENTS</span><span id="eventCount">1 event</span></div>
+          </section>
+        </div>
+        <footer class="footer"><span>PLC LAB <span class="footer-separator">·</span> BROWSER-BASED TRAINING SIMULATOR</span><span>SIMULATION ONLY <span class="footer-separator">·</span> NOT FOR INDUSTRIAL CONTROL</span></footer>
+      </main>
+    </div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </body>
+</html>
